@@ -1,0 +1,57 @@
+&ACCESS RVO
+&REL 1
+&PARAM EDITMASK = *
+&PARAM TEMPLATE = C:\KRC\Roboter\Template\vorgabe
+DEF modbus_example( )
+; ===============================================================
+; Example Program demonstrating Modbus TCP Client using KUKA EKI
+; ===============================================================
+
+  DECL BOOL success
+  DECL INT readRegs[10]
+
+  ; 1. Initialize and open Ethernet KRL connection
+  ; (make sure modbus_eki.xml is loaded in KRC network dir)
+  MbConnect()
+
+  ; Optional wait for system sockets to be fully established (100ms)
+  WAIT SEC 0.1
+
+  ; -------------------------------------------------------------
+  ; Example A: Write to register 10 (value = 1234)
+  ; -------------------------------------------------------------
+  MbWriteSingleReg(10, 1234, success)
+  IF success THEN
+    ; successfully wrote to Modbus server register
+    MsgNotify("Modbus Write Success")
+  ELSE
+    ; error or timeout during communication
+    MsgNotify("Modbus Write Failed")
+  ENDIF
+
+  ; Optional buffer wait
+  WAIT SEC 0.5
+
+  ; -------------------------------------------------------------
+  ; Example B: Read 2 registers starting from register address 10
+  ; -------------------------------------------------------------
+  MbReadHoldingRegs(10, 2, readRegs[], success)
+  IF success THEN
+    ; values are successfully placed inside the readRegs array:
+    ; readRegs[1] = content of Reg 10
+    ; readRegs[2] = content of Reg 11
+    MsgNotify("Modbus Read Success")
+  ELSE
+    MsgNotify("Modbus Read Failed")
+  ENDIF
+
+  ; 2. Close the connection
+  MbDisconnect()
+  
+END
+
+; Dummy MsgNotify helper (standard KRL typically uses MSG system, but for simple tests, this represents logging)
+DEF MsgNotify(Text:IN)
+  DECL CHAR Text[]
+  ; Insert KRL Message logic if needed
+END

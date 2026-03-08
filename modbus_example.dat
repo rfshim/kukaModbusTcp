@@ -1,0 +1,12 @@
+&ACCESS RVO
+&REL 1
+&PARAM EDITMASK = *
+&PARAM TEMPLATE = C:\KRC\Roboter\Template\vorgabe
+DEFDAT modbus_example PUBLIC
+; ===============================================================
+; Data List for Modbus TCP Client Example
+; ===============================================================
+
+  ; Variables mapped here if needed.
+  
+ENDDAT

@@ -1,0 +1,162 @@
+&ACCESS RVO
+&REL 1
+&PARAM EDITMASK = *
+&PARAM TEMPLATE = C:\KRC\Roboter\Template\vorgabe
+DEF modbus_tcp_lib( )
+; ==========================================================
+; Modbus TCP Client Library wrapper for KUKA EthernetKRL (EKI)
+; Implements Modbus Protocol natively using raw byte arrays.
+; Supported: FC3 (Read Holding Regs), FC6 (Write Single Reg)
+; ==========================================================
+END
+
+;----------------------------------------------------
+; Connect to Modbus TCP Server
+; Maps to modbus_eki.xml in C:\KRC\ROBOTER\Config\User\Common\EthernetKRL
+;----------------------------------------------------
+GLOBAL DEF MbConnect()
+  DECL EKI_STATUS RET
+  RET = EKI_Init("modbus_eki")
+  RET = EKI_Open("modbus_eki")
+END
+
+;----------------------------------------------------
+; Disconnect Modbus Connection
+;----------------------------------------------------
+GLOBAL DEF MbDisconnect()
+  DECL EKI_STATUS RET
+  RET = EKI_Close("modbus_eki")
+  RET = EKI_Clear("modbus_eki")
+END
+
+;----------------------------------------------------
+; Function 3: Read Holding Registers
+; StartAddr: 0 to 65535
+; Quantity:  1 to 125
+; OutRegs[]: Array to place results into
+; Success:   TRUE if OK, FALSE if communication failed
+;----------------------------------------------------
+GLOBAL DEF MbReadHoldingRegs(StartAddr: IN, Quantity: IN, OutRegs[]: OUT, Success: OUT)
+  DECL INT StartAddr, Quantity, waitTime, i
+  DECL INT OutRegs[]
+  DECL BOOL Success
+  DECL EKI_STATUS RET
+  
+  Success = FALSE
+  
+  ; 1. Construct Request (exactly 12 bytes for FC3)
+  MbSendArr[1] = 0 ; Transaction ID Hi
+  MbSendArr[2] = 1 ; Transaction ID Lo
+  MbSendArr[3] = 0 ; Protocol ID Hi
+  MbSendArr[4] = 0 ; Protocol ID Lo
+  MbSendArr[5] = 0 ; Length Hi
+  MbSendArr[6] = 6 ; Length Lo (UnitID + FC + Addr + Quant == 6 bytes)
+  MbSendArr[7] = 1 ; Unit ID
+  MbSendArr[8] = MB_FC_READ_HOLDING ; FC = 3
+  MbSendArr[9] = MbHiByte(StartAddr)
+  MbSendArr[10] = MbLoByte(StartAddr)
+  MbSendArr[11] = MbHiByte(Quantity)
+  MbSendArr[12] = MbLoByte(Quantity)
+
+  ; 2. Clear buffers before transmit
+  RET = EKI_ClearBuffer("modbus_eki", "ResBuffer")
+
+  ; 3. Send
+  RET = EKI_SetIntArray("modbus_eki", "Req12", MbSendArr[])
+  RET = EKI_Send("modbus_eki", "Req12")
+
+  ; 4. Active Wait for response with immediate return on data
+  ; IPO cycle = 12ms. waitTime=200 equates to ~2.4 seconds timeout
+  waitTime = 0
+  WHILE (waitTime < 200)
+    RET = EKI_GetIntArray("modbus_eki", "ResBuffer", MbRecvArr[])
+    IF (RET.MsgNo == 0) THEN
+      ; Validation: Check function code and transaction ID match
+      IF (MbRecvArr[8] == MB_FC_READ_HOLDING) AND (MbRecvArr[2] == 1) THEN
+        FOR i = 1 TO Quantity
+          OutRegs[i] = MbRecvArr[9 + (i*2 - 1)] * 256 + MbRecvArr[9 + (i*2)]
+        ENDFOR
+        Success = TRUE
+      ENDIF
+      ; Data gathered, break loop regardless of match
+      EXIT
+    ENDIF
+    WAIT SEC 0.01
+    waitTime = waitTime + 1
+  ENDWHILE
+END
+
+;----------------------------------------------------
+; Function 6: Write Single Register
+; StartAddr:  0 to 65535
+; WriteValue: Signed/Unsigned 16-bit value
+; Success:    TRUE if OK, FALSE if failed
+;----------------------------------------------------
+GLOBAL DEF MbWriteSingleReg(StartAddr: IN, WriteValue: IN, Success: OUT)
+  DECL INT StartAddr, WriteValue, waitTime
+  DECL BOOL Success
+  DECL EKI_STATUS RET
+  
+  Success = FALSE
+  
+  ; 1. Construct Request (exactly 12 bytes for FC6)
+  MbSendArr[1] = 0 ; Transaction ID Hi
+  MbSendArr[2] = 2 ; Transaction ID Lo (using different for write)
+  MbSendArr[3] = 0 ; Protocol ID Hi
+  MbSendArr[4] = 0 ; Protocol ID Lo
+  MbSendArr[5] = 0 ; Length Hi
+  MbSendArr[6] = 6 ; Length Lo
+  MbSendArr[7] = 1 ; Unit ID
+  MbSendArr[8] = MB_FC_WRITE_REG ; FC = 6
+  MbSendArr[9] = MbHiByte(StartAddr)
+  MbSendArr[10] = MbLoByte(StartAddr)
+  MbSendArr[11] = MbHiByte(WriteValue)
+  MbSendArr[12] = MbLoByte(WriteValue)
+
+  ; 2. Clear buffer
+  RET = EKI_ClearBuffer("modbus_eki", "ResBuffer")
+
+  ; 3. Send
+  RET = EKI_SetIntArray("modbus_eki", "Req12", MbSendArr[])
+  RET = EKI_Send("modbus_eki", "Req12")
+
+  ; 4. Active Wait
+  waitTime = 0
+  WHILE (waitTime < 200)
+    RET = EKI_GetIntArray("modbus_eki", "ResBuffer", MbRecvArr[])
+    IF (RET.MsgNo == 0) THEN
+      ; Validation: Server echoes the request back for FC6
+      IF (MbRecvArr[8] == MB_FC_WRITE_REG) AND (MbRecvArr[2] == 2) THEN
+        Success = TRUE
+      ENDIF
+      EXIT
+    ENDIF
+    WAIT SEC 0.01
+    waitTime = waitTime + 1
+  ENDWHILE
+END
+
+;----------------------------------------------------
+; Helper: Extract High Byte of 16-bit integer safely
+;----------------------------------------------------
+DEFFCT INT MbHiByte(val:IN)
+  DECL INT val, res
+  res = val / 256
+  res = res - (res / 256) * 256
+  IF res < 0 THEN
+    res = res + 256
+  ENDIF
+  RETURN res
+ENDFCT
+
+;----------------------------------------------------
+; Helper: Extract Low Byte of 16-bit integer safely
+;----------------------------------------------------
+DEFFCT INT MbLoByte(val:IN)
+  DECL INT val, res
+  res = val - (val / 256) * 256
+  IF res < 0 THEN
+    res = res + 256
+  ENDIF
+  RETURN res
+ENDFCT

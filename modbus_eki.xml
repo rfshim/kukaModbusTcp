@@ -1,0 +1,28 @@
+<ETHERNETKRL>
+  <CONFIGURATION>
+    <EXTERNAL>
+      <!-- IP Address of the Modbus TCP Server (PLC, Sensor, existing Modbus Client tool, etc) -->
+      <IP>192.168.1.100</IP>
+      <PORT>502</PORT>
+      <TYPE>Client</TYPE>
+    </EXTERNAL>
+    <INTERNAL>
+      <ENVIRONMENT>Program</ENVIRONMENT>
+      <BUFFERING Mode="FIFO" Limit="10"/>
+      <ALIVE Set_Command="0" Get_Command="0"/>
+    </INTERNAL>
+  </CONFIGURATION>
+  <RECEIVE>
+    <RAW>
+      <!-- Maximum 256 bytes buffer for receiving Modbus responsed -->
+      <ELEMENT Tag="ResBuffer" Type="BYTE" Size="256" Set_Datapath="true"/>
+    </RAW>
+  </RECEIVE>
+  <SEND>
+    <RAW>
+      <!-- A fixed exactly 12-byte buffer for standardized Modbus TCP Client requests -->
+      <!-- Most read/write specific value combinations fit in exactly 12 bytes -->
+      <ELEMENT Tag="Req12" Type="BYTE" Size="12" Set_Datapath="true"/>
+    </RAW>
+  </SEND>
+</ETHERNETKRL>

@@ -1,0 +1,27 @@
+&ACCESS RVO
+&REL 1
+&PARAM EDITMASK = *
+&PARAM TEMPLATE = C:\KRC\Roboter\Template\vorgabe
+DEFDAT modbus_tcp_lib PUBLIC
+
+  ; ==========================================================
+  ; Modbus TCP Client Library - Data list
+  ; ==========================================================
+
+  ; TCP/IP Configuration
+  DECL GLOBAL INT MB_TCP_PORT = 502
+  
+  ; Modbus Function Codes Constants
+  DECL GLOBAL INT MB_FC_READ_COILS = 1
+  DECL GLOBAL INT MB_FC_READ_DISCRETE = 2
+  DECL GLOBAL INT MB_FC_READ_HOLDING = 3
+  DECL GLOBAL INT MB_FC_READ_INPUT = 4
+  DECL GLOBAL INT MB_FC_WRITE_COIL = 5
+  DECL GLOBAL INT MB_FC_WRITE_REG = 6
+  DECL GLOBAL INT MB_FC_WRITE_MULTIPLE_REGS = 16
+  
+  ; Communication Buffers (mapped to RAW XML elements via EKI)
+  DECL GLOBAL INT MbSendArr[12]
+  DECL GLOBAL INT MbRecvArr[256]
+
+ENDDAT
